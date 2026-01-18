@@ -7,15 +7,22 @@ export interface CommandSpec {
   mode: "list" | "form" | "detail" | "view";
   icon?: string; // Emoji or image path
   inputs?: FormInput[]; // For form mode
+  requiredEnvVars?: RequiredEnvVar[]; // Environment variables that must be set
   steps: Operation[]; // Operations to execute sequentially
   ui: UIBinding; // How to render results
   actions?: ActionDef[]; // Actions available on items
+  favorite?: boolean; // Whether this command is favorited
   metadata: {
     created: string; // ISO timestamp
     modified: string;
     tags: string[];
     author?: string;
   };
+}
+
+export interface RequiredEnvVar {
+  name: string; // Environment variable name (e.g., "GITHUB_TOKEN")
+  description?: string; // Human-readable description for error messages
 }
 
 export interface FormInput {
@@ -29,7 +36,7 @@ export interface FormInput {
 }
 
 export interface Operation {
-  type: "httpRequest" | "shell" | "transform" | "fileRead" | "fileWrite" | "clipboard" | "open" | "showToast" | "showHUD";
+  type: "httpRequest" | "shell" | "transform" | "fileRead" | "fileWrite" | "clipboard" | "open" | "showToast" | "showHUD" | "delay" | "conditional";
   config: Record<string, unknown>;
   outputVar?: string; // Store result in this variable name
 }
@@ -60,6 +67,9 @@ export interface HttpRequestConfig {
   method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   headers?: Record<string, string>;
   body?: unknown;
+  timeout?: number; // Request timeout in ms (default 30000)
+  retries?: number; // Number of retry attempts (0-5, default 0)
+  retryDelay?: number; // Initial delay between retries in ms (default 1000)
 }
 
 export interface ShellConfig {
@@ -102,6 +112,20 @@ export interface ShowToastConfig {
 
 export interface ShowHUDConfig {
   title: string;
+}
+
+export interface DelayConfig {
+  /** Duration in milliseconds (max 30000ms / 30 seconds) */
+  duration: number;
+}
+
+export interface ConditionalConfig {
+  /** Handlebars expression that evaluates to truthy/falsy */
+  condition: string;
+  /** Operations to run if condition is true */
+  then: Operation[];
+  /** Operations to run if condition is false (optional) */
+  else?: Operation[];
 }
 
 // Execution result types

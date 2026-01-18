@@ -92,6 +92,8 @@ function validateOperation(op: unknown, index: number): op is Operation {
     "open",
     "showToast",
     "showHUD",
+    "delay",
+    "conditional",
   ];
 
   if (!operation.type || !validTypes.includes(operation.type)) {
@@ -128,6 +130,12 @@ function validateOperation(op: unknown, index: number): op is Operation {
       break;
     case "showHUD":
       validateHUDConfig(operation.config, index);
+      break;
+    case "delay":
+      validateDelayConfig(operation.config, index);
+      break;
+    case "conditional":
+      validateConditionalConfig(operation.config, index);
       break;
   }
 
@@ -191,5 +199,40 @@ function validateToastConfig(config: Record<string, unknown>, index: number): vo
 function validateHUDConfig(config: Record<string, unknown>, index: number): void {
   if (!config.title || typeof config.title !== "string") {
     throw new ValidationError(`ShowHUD operation at index ${index} requires a title string`);
+  }
+}
+
+function validateDelayConfig(config: Record<string, unknown>, index: number): void {
+  if (typeof config.duration !== "number" || config.duration < 0) {
+    throw new ValidationError(`Delay operation at index ${index} requires a positive duration number (in ms)`);
+  }
+
+  if (config.duration > 30000) {
+    throw new ValidationError(`Delay operation at index ${index} exceeds maximum duration of 30000ms (30 seconds)`);
+  }
+}
+
+function validateConditionalConfig(config: Record<string, unknown>, index: number): void {
+  if (!config.condition || typeof config.condition !== "string") {
+    throw new ValidationError(`Conditional operation at index ${index} requires a condition string`);
+  }
+
+  if (!Array.isArray(config.then)) {
+    throw new ValidationError(`Conditional operation at index ${index} requires a 'then' array of operations`);
+  }
+
+  // Validate nested operations in 'then' branch
+  (config.then as unknown[]).forEach((op, i) => {
+    validateOperation(op, index);
+  });
+
+  // Validate nested operations in 'else' branch if present
+  if (config.else !== undefined) {
+    if (!Array.isArray(config.else)) {
+      throw new ValidationError(`Conditional operation at index ${index} 'else' must be an array of operations`);
+    }
+    (config.else as unknown[]).forEach((op, i) => {
+      validateOperation(op, index);
+    });
   }
 }
