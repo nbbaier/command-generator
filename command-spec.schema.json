@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nbbaier/command-generator/command-spec.schema.json",
+  "title": "CommandSpec",
+  "description": "Schema for Raycast AI Command Generator command specifications",
+  "type": "object",
+  "required": ["id", "title", "description", "mode", "steps", "ui", "metadata"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier (UUID v4) for the command"
+    },
+    "title": {
+      "type": "string",
+      "description": "Display name shown in the command runner"
+    },
+    "description": {
+      "type": "string",
+      "description": "Brief description of what the command does"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["list", "form", "detail", "view"],
+      "description": "UI mode for the command"
+    },
+    "icon": {
+      "type": "string",
+      "description": "Emoji or image path for the command icon"
+    },
+    "favorite": {
+      "type": "boolean",
+      "description": "Whether this command is marked as a favorite"
+    },
+    "inputs": {
+      "type": "array",
+      "description": "Form inputs for form mode",
+      "items": {
+        "$ref": "#/$defs/FormInput"
+      }
+    },
+    "requiredEnvVars": {
+      "type": "array",
+      "description": "Environment variables that must be set before execution",
+      "items": {
+        "$ref": "#/$defs/RequiredEnvVar"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "description": "Operations to execute sequentially",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Operation"
+      }
+    },
+    "ui": {
+      "$ref": "#/$defs/UIBinding",
+      "description": "How to render the command results"
+    },
+    "actions": {
+      "type": "array",
+      "description": "Actions available on list items",
+      "items": {
+        "$ref": "#/$defs/ActionDef"
+      }
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata",
+      "description": "Command metadata"
+    }
+  },
+  "$defs": {
+    "FormInput": {
+      "type": "object",
+      "required": ["id", "type", "label"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the input"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["textfield", "textarea", "dropdown", "checkbox", "datepicker"],
+          "description": "Input field type"
+        },
+        "label": {
+          "type": "string",
+          "description": "Label displayed next to the input"
+        },
+        "placeholder": {
+          "type": "string",
+          "description": "Placeholder text for text inputs"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether the input is required"
+        },
+        "defaultValue": {
+          "description": "Default value for the input"
+        },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Options for dropdown inputs"
+        }
+      }
+    },
+    "RequiredEnvVar": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Environment variable name (e.g., GITHUB_TOKEN)"
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description for error messages"
+        }
+      }
+    },
+    "Operation": {
+      "type": "object",
+      "required": ["type", "config"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["httpRequest", "shell", "transform", "fileRead", "fileWrite", "clipboard", "open", "showToast", "showHUD", "delay", "conditional"],
+          "description": "Operation type"
+        },
+        "config": {
+          "type": "object",
+          "description": "Operation-specific configuration"
+        },
+        "outputVar": {
+          "type": "string",
+          "description": "Variable name to store the operation result"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "httpRequest" } } },
+          "then": { "properties": { "config": { "$ref": "#/$defs/HttpRequestConfig" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "shell" } } },
+          "then": { "properties": { "config": { "$ref": "#/$defs/ShellConfig" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "transform" } } },
+          "then": { "properties": { "config": { "$ref": "#/$defs/TransformConfig" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "delay" } } },
+          "then": { "properties": { "config": { "$ref": "#/$defs/DelayConfig" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "conditional" } } },
+          "then": { "properties": { "config": { "$ref": "#/$defs/ConditionalConfig" } } }
+        }
+      ]
+    },
+    "HttpRequestConfig": {
+      "type": "object",
+      "required": ["url", "method"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "Request URL (supports Handlebars templates)"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+          "description": "HTTP method"
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Request headers"
+        },
+        "body": {
+          "description": "Request body (for POST/PUT/PATCH)"
+        },
+        "timeout": {
+          "type": "number",
+          "description": "Request timeout in milliseconds (default: 30000)"
+        },
+        "retries": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Number of retry attempts on failure (default: 0)"
+        }
+      }
+    },
+    "ShellConfig": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Shell command to execute"
+        },
+        "timeout": {
+          "type": "number",
+          "description": "Execution timeout in milliseconds (default: 5000)"
+        }
+      }
+    },
+    "TransformConfig": {
+      "type": "object",
+      "required": ["template"],
+      "properties": {
+        "template": {
+          "type": "string",
+          "description": "Handlebars template string"
+        },
+        "data": {
+          "description": "Data to pass to the template"
+        },
+        "engine": {
+          "type": "string",
+          "enum": ["handlebars"],
+          "description": "Template engine (currently only handlebars)"
+        }
+      }
+    },
+    "DelayConfig": {
+      "type": "object",
+      "required": ["duration"],
+      "properties": {
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30000,
+          "description": "Delay duration in milliseconds (max 30 seconds)"
+        }
+      }
+    },
+    "ConditionalConfig": {
+      "type": "object",
+      "required": ["condition", "then"],
+      "properties": {
+        "condition": {
+          "type": "string",
+          "description": "Handlebars expression that evaluates to truthy/falsy"
+        },
+        "then": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Operation" },
+          "description": "Operations to run if condition is true"
+        },
+        "else": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Operation" },
+          "description": "Operations to run if condition is false"
+        }
+      }
+    },
+    "UIBinding": {
+      "type": "object",
+      "required": ["mode", "dataSource"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["list", "form", "detail"],
+          "description": "UI rendering mode"
+        },
+        "dataSource": {
+          "type": "string",
+          "description": "Variable name from operation output to use as data"
+        },
+        "itemProps": {
+          "type": "object",
+          "description": "Properties for list items",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Handlebars template for item title"
+            },
+            "subtitle": {
+              "type": "string",
+              "description": "Handlebars template for item subtitle"
+            },
+            "accessories": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Handlebars templates for item accessories"
+            }
+          }
+        },
+        "content": {
+          "type": "string",
+          "description": "Handlebars template for detail mode markdown content"
+        }
+      }
+    },
+    "ActionDef": {
+      "type": "object",
+      "required": ["title", "operation"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Action title shown in action panel"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Action icon (emoji or image path)"
+        },
+        "shortcut": {
+          "type": "object",
+          "properties": {
+            "modifiers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["cmd", "ctrl", "alt", "shift"]
+              }
+            },
+            "key": {
+              "type": "string",
+              "description": "Keyboard key"
+            }
+          }
+        },
+        "operation": {
+          "$ref": "#/$defs/Operation",
+          "description": "Operation to execute when action is triggered"
+        }
+      }
+    },
+    "Metadata": {
+      "type": "object",
+      "required": ["created", "modified", "tags"],
+      "properties": {
+        "created": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when command was created"
+        },
+        "modified": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when command was last modified"
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Tags for categorizing the command"
+        },
+        "author": {
+          "type": "string",
+          "description": "Author of the command"
+        }
+      }
+    }
+  }
+}
